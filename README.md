@@ -13,7 +13,9 @@ for you:
 - **Course play** rounds: the scorecard and every shot, hole by hole.
 - **Reports**: the full data behind Shot Analysis reports and reports you email yourself
   from a bay.
-- **Shot videos**, when the bay recorded them.
+- **Videos**: swing videos uploaded to your account (saved by shot, so `strokes.csv`
+  links each shot to its clip), screencasts a coach or bay sends you, and any video
+  attached to a report.
 
 Single file, standard library only, Python 3.9+.
 
@@ -51,7 +53,9 @@ trackman-data/
   activities.json                      every activity on the account
   raw/<date>_<kind>_<id>.json          the activity as the API returns it
   raw/<date>_<kind>_<id>.report.json   the report data, if the activity has a report
-  videos/<date>_<kind>_<id>/           shot videos, if any
+  videos/swings/<measurement id>.mp4   swing videos, matched to shots
+  videos/screencasts/                  screencasts sent to you
+  videos/<date>_<kind>_<id>/           videos attached to reports or rounds
   strokes.csv                          one row per shot
 ```
 
@@ -70,8 +74,11 @@ empty for every shot are left out.
 
 ## Notes
 
-- **Videos.** Trackman only has video if the bay has cameras and recording was on. If a
-  shot shows no video in the app, there is nothing to download.
+- **Videos.** Trackman only has video if the bay has cameras and recording was on, and
+  only what was sent to your account can be downloaded. Swing videos are the plain
+  camera clips. A screencast is a recording of the Performance Studio screen, so it
+  keeps whatever was shown: AI Motion Analysis lines, drawings, voice-over. If you want
+  the lines, send yourself a screencast from the bay.
 - **Login.** You approve a code on Trackman's own sign-in page, so this tool never sees
   your password. The token is saved to `~/.config/trackman-export/token.json`, readable
   only by you, and refreshes itself. `trackman-export logout` deletes it.

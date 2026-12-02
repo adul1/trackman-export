@@ -59,8 +59,11 @@ ACTIVITIES = """query Activities($skip: Int, $take: Int) {
       %s
       ... on ShotAnalysisSessionActivity { reportLink }
       ... on DynamicReportActivity { reportId reportLink subject type }
+      ... on ScreencastActivity { subject message videoUrl thumbnailUrl }
+      ... on VideoActivityType { measurementId videoSessionId: sessionId videoId videoUrl thumbnailUrl }
       ... on CoursePlayActivity { grossScore toPar numberOfHolesToPlay course { displayName } } } } } }
 """ % STROKE_FRAGMENTS
+VIDEO_TYPES = ("ScreencastActivity", "VideoActivityType")
 
 MEASUREMENT_FIELDS = """id time kind playerDexterity detectedClubCategory teePosition targetPosition
   clubSpeed attackAngle clubPath dynamicLoft faceAngle spinLoft faceToPath swingPlane swingDirection
@@ -306,7 +309,17 @@ def describe(a: dict) -> str:
     if a["__typename"] == "CoursePlayActivity":
         course = (a.get("course") or {}).get("displayName") or "course"
         return f"{course}, {a.get('grossScore')} ({a.get('toPar'):+d})" if a.get("toPar") is not None else course
+    if a["__typename"] == "VideoActivityType":
+        return "swing video"
     return a.get("subject") or ""
+
+
+def video_path(out: Path, a: dict) -> Path:
+    """Swing videos are named by measurement ID so they line up with strokes.csv."""
+    ext = Path(urllib.parse.urlparse(a["videoUrl"]).path).suffix or ".mp4"
+    if a["__typename"] == "VideoActivityType":
+        return out / "videos" / "swings" / f"{a.get('measurementId') or a.get('videoId') or guid_of(a['id'])}{ext}"
+    return out / "videos" / "screencasts" / f"{stem(a)}{ext}"
 
 
 def cmd_activities(out: Path, as_json: bool) -> None:
@@ -330,6 +343,19 @@ def pull_one(a: dict, out: Path, videos: bool, force: bool) -> None:
         print(f"  {name}: already downloaded")
         return
     tn = a["__typename"]
+    if tn in VIDEO_TYPES:
+        target.write_text(json.dumps(a, indent=1))
+        if not a.get("videoUrl"):
+            print(f"  {name}: no video link")
+        elif not videos:
+            print(f"  {name}: video skipped (--no-videos)")
+        else:
+            dest = video_path(out, a)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(_request(a["videoUrl"]))
+            print(f"  {name}: {describe(a) or 'screencast'} -> {dest}")
+        time.sleep(PAUSE / 2)
+        return
     if tn in STROKE_TYPES:
         node = gql(SESSION, {"id": a["id"]})["node"]
         what = f"{len(node.get('strokes') or [])} shots"
@@ -397,7 +423,7 @@ DISTANCE = {"carry", "total", "carrySide", "totalSide", "curve", "side", "maxHei
             "totalActual", "carrySideActual", "totalSideActual", "curveActual"}
 SMALL = {"lowPointDistance", "lowPointHeight", "lowPointSide"}
 IMPACT = {"impactOffset", "impactHeight"}
-LEAD = ["source", "activity", "time", "club", "ball", "hole", "shot", "measurement_id"]
+LEAD = ["source", "activity", "time", "club", "ball", "hole", "shot", "measurement_id", "video"]
 
 
 def camel(key: str) -> str:
@@ -490,6 +516,12 @@ def build_rows(raw: Path, imperial: bool) -> list[dict]:
             twin["hole"], twin["shot"] = r.get("hole"), r.get("shot")
             continue
         keep.append(r)
+    swings = raw.parent / "videos" / "swings"
+    clips = {p.stem: p for p in swings.glob("*")} if swings.is_dir() else {}
+    for r in keep:
+        clip = clips.get(str(r.get("measurement_id") or ""))
+        if clip is not None:
+            r["video"] = str(clip.relative_to(raw.parent))
     return [convert(r, imperial) for r in sorted(keep, key=lambda r: str(r.get("time") or ""))]
 
 

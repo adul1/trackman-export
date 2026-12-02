@@ -64,6 +64,24 @@ def test_rows_dedupe_and_course_merge(tmp_path):
     assert "ballTrajectory" not in rows[0]
 
 
+def test_swing_video_linked_to_shot(tmp_path):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "2026-01-01_simulator_aaaa.json").write_text(json.dumps(
+        {"strokes": [stroke("m1", "2026-01-01T10:00:00Z", 45.0), stroke("m2", "2026-01-01T10:01:00Z", 46.0)]}))
+    act = {"__typename": "VideoActivityType", "id": relay("VideoActivityType", GUID), "kind": "VIDEO",
+           "time": "2026-01-01T10:00:02Z", "measurementId": "m1", "videoUrl": "https://x/clip.mp4?sig=1"}
+    clip = tm.video_path(tmp_path, act)
+    assert clip == tmp_path / "videos" / "swings" / "m1.mp4"
+    clip.parent.mkdir(parents=True)
+    clip.write_bytes(b"")
+    rows = tm.build_rows(raw, imperial=True)
+    assert rows[0]["video"] == "videos/swings/m1.mp4"
+    assert "video" not in rows[1]
+    cast = dict(act, __typename="ScreencastActivity", kind="SCREENCAST")
+    assert tm.video_path(tmp_path, cast).parent == tmp_path / "videos" / "screencasts"
+
+
 def test_find_videos():
     report = {"StrokeGroups": [{"Strokes": [{"Id": "abc12345xyz", "Videos": [{"Url": "https://x/1.mp4"}]}]}]}
     card = {"holes": [{"holeNumber": 3, "shots": [{"shotNumber": 2, "videos": [{"videoUrl": "https://x/2.mp4"}]}]}]}
