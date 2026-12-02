@@ -1,0 +1,7 @@
+trackman-data/
+__pycache__/
+*.egg-info/
+build/
+dist/
+.venv/
+uv.lock

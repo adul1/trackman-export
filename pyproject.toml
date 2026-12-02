@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trackman-export"
+version = "0.1.0"
+description = "Download your own Trackman golf data: activities, every shot and every measurement."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = []
+keywords = ["trackman", "golf", "launch-monitor", "export", "csv"]
+
+[project.scripts]
+trackman-export = "trackman_export:main"
+
+[tool.setuptools]
+py-modules = ["trackman_export"]
+
+[project.urls]
+Repository = "https://github.com/adul1/trackman-export"
